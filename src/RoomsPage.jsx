@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { roomService } from './roomService.js'
 import { paymentService } from './paymentService.js'
+import { requireArray } from './apiResponse.js'
 import './RoomsPage.css'
 
 const defaultRoomTypes = ['Single Room', 'Double Room', 'Deluxe Room', 'Family Room', 'Luxury Suite']
@@ -36,10 +37,12 @@ function RoomsPage() {
     setError('')
     try {
       const response = await roomService.list(searchFilters)
-      setRooms(response.rooms)
-      setLocations(response.locations)
+      const roomList = requireArray(response.rooms, 'Room Service rooms')
+        .map((room) => ({ ...room, facilities: requireArray(room.facilities, 'Room Service facilities') }))
+      setRooms(roomList)
+      setLocations(requireArray(response.locations, 'Room Service locations'))
       setSummary(response.summary)
-      setRoomTypes(response.categories || defaultRoomTypes)
+      setRoomTypes(requireArray(response.categories, 'Room Service categories'))
     } catch (loadError) {
       setError(loadError.message)
     } finally {
@@ -52,10 +55,12 @@ function RoomsPage() {
     roomService.list(initialFilters)
       .then((response) => {
         if (!active) return
-        setRooms(response.rooms)
-        setLocations(response.locations)
+        const roomList = requireArray(response.rooms, 'Room Service rooms')
+          .map((room) => ({ ...room, facilities: requireArray(room.facilities, 'Room Service facilities') }))
+        setRooms(roomList)
+        setLocations(requireArray(response.locations, 'Room Service locations'))
         setSummary(response.summary)
-        setRoomTypes(response.categories || defaultRoomTypes)
+        setRoomTypes(requireArray(response.categories, 'Room Service categories'))
       })
       .catch((loadError) => {
         if (active) setError(loadError.message)

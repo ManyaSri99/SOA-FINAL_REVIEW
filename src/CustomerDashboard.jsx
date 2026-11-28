@@ -3,6 +3,7 @@ import { destinationService } from './destinationService.js'
 import { foodService } from './foodService.js'
 import { paymentService } from './paymentService.js'
 import { roomService } from './roomService.js'
+import { requireArray } from './apiResponse.js'
 import './CustomerDashboard.css'
 
 const foodCategories = ['Breakfast', 'Lunch', 'Dinner', 'Snacks', 'Desserts', 'Beverages']
@@ -39,18 +40,31 @@ function CustomerDashboard({ user, onLogout }) {
     const start = localDateOffset(1)
     const end = localDateOffset(2)
     const tasks = [
-      paymentService.bookings().then((result) => { if (active) setBookings(result.bookings || []) }).catch((error) => { if (active) setSectionErrors((current) => ({ ...current, reservations: error.message })) }),
-      paymentService.history().then((result) => { if (active) setPayments(result.payments || []) }).catch((error) => { if (active) setSectionErrors((current) => ({ ...current, payments: error.message })) }),
+      paymentService.bookings().then((result) => { if (active) setBookings(requireArray(result.bookings, 'Payment Service bookings')) }).catch((error) => { if (active) setSectionErrors((current) => ({ ...current, reservations: error.message })) }),
+      paymentService.history().then((result) => { if (active) setPayments(requireArray(result.payments, 'Payment Service payments')) }).catch((error) => { if (active) setSectionErrors((current) => ({ ...current, payments: error.message })) }),
       roomService.list({ checkIn: start, checkOut: end }).then((result) => { if (active) setRoomSummary(result.summary) }).catch((error) => { if (active) setSectionErrors((current) => ({ ...current, rooms: error.message })) }),
-      destinationService.list().then((result) => { if (active) setDestinations(result.destinations || []) }).catch((error) => { if (active) setSectionErrors((current) => ({ ...current, destinations: error.message })) }),
+      destinationService.list().then((result) => {
+        const destinationList = requireArray(result.destinations, 'Destination Service destinations')
+          .map((destination) => ({
+            ...destination,
+            attractions: requireArray(destination.attractions, 'Destination Service attractions'),
+          }))
+        if (active) setDestinations(destinationList)
+      }).catch((error) => { if (active) setSectionErrors((current) => ({ ...current, destinations: error.message })) }),
       foodService.menu().then((result) => {
         if (!active) return
-        setMenu(result.items || [])
+        setMenu(requireArray(result.items, 'Food Service menu'))
         setFoodReady(Boolean(result.serviceReady))
         if (!result.serviceReady) setFoodMessage(result.message || 'Food ordering is temporarily unavailable.')
       }).catch((error) => { if (active) setSectionErrors((current) => ({ ...current, food: error.message })) }),
-      foodService.rooms().then((result) => { if (active) setFoodRooms(result.rooms || []) }).catch(() => {}),
-      foodService.orders().then((result) => { if (active) setFoodOrders(result.orders || []) }).catch((error) => {
+      foodService.rooms().then((result) => { if (active) setFoodRooms(requireArray(result.rooms, 'Food Service rooms')) }).catch((error) => {
+        if (active) setSectionErrors((current) => ({ ...current, food: current.food || error.message }))
+      }),
+      foodService.orders().then((result) => {
+        const orderList = requireArray(result.orders, 'Food Service orders')
+          .map((order) => ({ ...order, items: requireArray(order.items, 'Food Service order items') }))
+        if (active) setFoodOrders(orderList)
+      }).catch((error) => {
         if (active && error.status !== 503) setSectionErrors((current) => ({ ...current, foodOrders: error.message }))
       }),
     ]
@@ -86,7 +100,11 @@ function CustomerDashboard({ user, onLogout }) {
         roomNumber: deliveryRoom,
         items: cartItems.map(({ item, quantity }) => ({ foodId: item.id, quantity })),
       })
-      setFoodOrders((current) => [result.order, ...current])
+      const order = {
+        ...result.order,
+        items: requireArray(result.order?.items, 'Food Service order items'),
+      }
+      setFoodOrders((current) => [order, ...current])
       setFoodCart({})
       setNotice(`Food order placed for room ${deliveryRoom}.`)
     } catch (error) {

@@ -39,8 +39,6 @@ export const managerService = {
     const params = new URLSearchParams({ search, ...filters })
     return request(`/bookings?${params}`)
   },
-  customers: () => request('/customers'),
-  customerBookings: (customerId) => request(`/customers/${encodeURIComponent(customerId)}/bookings`),
   bookingAction: (bookingId, action) => request(`/bookings/${encodeURIComponent(bookingId)}`, { method: 'PATCH', body: JSON.stringify({ action }) }),
   transactions: (status = '') => request(`/transactions${status ? `?status=${encodeURIComponent(status)}` : ''}`),
 }

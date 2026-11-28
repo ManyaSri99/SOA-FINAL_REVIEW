@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { destinationService } from './destinationService.js'
+import { requireArray } from './apiResponse.js'
 import './DestinationsPage.css'
 
 const formatPrice = (price) => new Intl.NumberFormat('en-IN', {
@@ -20,7 +21,14 @@ function DestinationsPage() {
   useEffect(() => {
     let active = true
     destinationService.list()
-      .then((result) => { if (active) setDestinations(result.destinations) })
+      .then((result) => {
+        const destinationList = requireArray(result.destinations, 'Destination Service destinations')
+          .map((destination) => ({
+            ...destination,
+            attractions: requireArray(destination.attractions, 'Destination Service attractions'),
+          }))
+        if (active) setDestinations(destinationList)
+      })
       .catch((loadError) => { if (active) setError(loadError.message) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
@@ -33,7 +41,7 @@ function DestinationsPage() {
     setHotelsLoading(true)
     try {
       const result = await destinationService.hotels(destination.slug)
-      setHotels(result.hotels)
+      setHotels(requireArray(result.hotels, 'Destination Service hotels'))
     } catch (loadError) {
       setHotelsError(loadError.message)
     } finally {

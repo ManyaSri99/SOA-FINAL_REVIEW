@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { authService } from './authService.js'
 import { foodService } from './foodService.js'
+import { requireArray } from './apiResponse.js'
 import './FoodPage.css'
 
 const categories = ['Breakfast', 'Lunch', 'Dinner', 'Snacks', 'Desserts', 'Beverages']
@@ -31,7 +32,7 @@ function FoodPage() {
     foodService.menu()
       .then((result) => {
         if (!active) return
-        setMenu(result.items || [])
+        setMenu(requireArray(result.items, 'Food Service menu'))
         setServiceReady(Boolean(result.serviceReady))
         if (!result.serviceReady) setServiceMessage(result.message || 'Food Ordering Service is unavailable.')
       })
@@ -39,7 +40,7 @@ function FoodPage() {
       .finally(() => { if (active) setLoading(false) })
 
     foodService.rooms()
-      .then((result) => { if (active) setRooms(result.rooms || []) })
+      .then((result) => { if (active) setRooms(requireArray(result.rooms, 'Food Service rooms')) })
       .catch((error) => { if (active) setNotice({ type: 'error', text: error.message }) })
 
     authService.getSession()
@@ -48,7 +49,11 @@ function FoodPage() {
         const currentUser = result.user || result
         setUser(currentUser)
         return foodService.orders()
-          .then((orderResult) => { if (active) setOrders(orderResult.orders || []) })
+          .then((orderResult) => {
+            const orderList = requireArray(orderResult.orders, 'Food Service orders')
+              .map((order) => ({ ...order, items: requireArray(order.items, 'Food Service order items') }))
+            if (active) setOrders(orderList)
+          })
           .catch((error) => { if (active && error.status !== 503) setNotice({ type: 'error', text: error.message }) })
       })
       .catch(() => { if (active) setUser(null) })
@@ -104,7 +109,11 @@ function FoodPage() {
         roomNumber,
         items: cartItems.map(({ item, quantity }) => ({ foodId: item.id, quantity })),
       })
-      setOrders((current) => [result.order, ...current])
+      const order = {
+        ...result.order,
+        items: requireArray(result.order?.items, 'Food Service order items'),
+      }
+      setOrders((current) => [order, ...current])
       setCart({})
       setNotice({ type: 'success', text: `Order placed for room ${roomNumber}. Status: Pending.` })
     } catch (error) {

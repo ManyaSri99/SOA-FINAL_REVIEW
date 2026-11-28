@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { requireArray } from './apiResponse.js'
 import './Homepage.css'
 
 const photo = (id, width = 900) =>
@@ -43,7 +44,12 @@ function Homepage() {
       })
       if (!response.ok) throw new Error(`Hotel search returned ${response.status}.`)
       const payload = await response.json()
-      const hotelsFound = Array.isArray(payload) ? payload : payload.hotels || payload.results || []
+      const hotelResults = Array.isArray(payload)
+        ? payload
+        : payload && typeof payload === 'object'
+          ? payload.hotels ?? payload.results
+          : undefined
+      const hotelsFound = requireArray(hotelResults, 'Hotel Search')
       setResults(hotelsFound)
       setStatus(hotelsFound.length
         ? `${hotelsFound.length} stays match your dates and destination.`

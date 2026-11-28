@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { authService } from './authService.js'
 import { managerFoodService, managerService } from './managerService.js'
+import { requireArray } from './apiResponse.js'
 import './ManagerPages.css'
 
 const navigation = [
@@ -60,7 +61,10 @@ function ManagerDashboard() {
           return
         }
         setManager(currentManager)
-        setStats(dashboardStats)
+        setStats({
+          ...dashboardStats,
+          monthlyRevenue: requireArray(dashboardStats.monthlyRevenue, 'Manager Service monthly revenue'),
+        })
       })
       .catch((loadError) => { if (active) setError(loadError.message) })
       .finally(() => { if (active) setLoading(false) })
@@ -69,24 +73,36 @@ function ManagerDashboard() {
 
   async function loadRooms() {
     const result = await managerService.rooms()
-    setRooms(result.rooms)
-    setRoomCategories(result.categories)
+    const roomList = requireArray(result.rooms, 'Manager Service rooms')
+      .map((room) => ({
+        ...room,
+        facilities: requireArray(room.facilities, 'Manager Service room facilities'),
+        holidayDates: requireArray(room.holidayDates, 'Manager Service room holiday dates'),
+      }))
+    setRooms(roomList)
+    setRoomCategories(requireArray(result.categories, 'Manager Service room categories'))
   }
 
   async function loadBookings(search = bookingSearch) {
     const result = await managerService.bookings(search)
-    setBookings(result.bookings)
+    setBookings(requireArray(result.bookings, 'Manager Service bookings'))
   }
 
   async function loadCustomers() {
     const result = await managerService.customers()
-    setCustomers(result.customers)
+    setCustomers(requireArray(result.customers, 'Manager Service customers'))
   }
 
   async function loadCustomerBookings(customer) {
     setSelectedCustomer(customer)
-    const result = await managerService.customerBookings(customer.id)
-    setCustomerBookings(result.bookings)
+    setCustomerBookings([])
+    setError('')
+    try {
+      const result = await managerService.customerBookings(customer.id)
+      setCustomerBookings(requireArray(result.bookings, 'Manager Service customer bookings'))
+    } catch (loadError) {
+      setError(loadError.message)
+    }
   }
 
   async function loadFood() {
@@ -95,18 +111,23 @@ function ManagerDashboard() {
       managerFoodService.menu(),
       managerFoodService.orders(),
     ])
-    setFoodItems(menuResult.items)
-    setFoodOrders(orderResult.orders)
+    setFoodItems(requireArray(menuResult.items, 'Food Service menu'))
+    setFoodOrders(requireArray(orderResult.orders, 'Food Service orders')
+      .map((order) => ({ ...order, items: requireArray(order.items, 'Food Service order items') })))
   }
 
   async function loadTransactions(filter = transactionFilter) {
     const result = await managerService.transactions(filter)
-    setTransactions(result.transactions)
+    setTransactions(requireArray(result.transactions, 'Manager Service transactions'))
     setTransactionTotals(result.totals)
   }
 
   async function refreshStats() {
-    setStats(await managerService.stats())
+    const result = await managerService.stats()
+    setStats({
+      ...result,
+      monthlyRevenue: requireArray(result.monthlyRevenue, 'Manager Service monthly revenue'),
+    })
   }
 
   async function changeTab(tab) {
